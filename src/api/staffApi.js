@@ -234,10 +234,12 @@ export const getAllStaffEarnings = async (staffId) => {
 
   while (hasMore) {
     const pageRes = await getStaffEarnings(validId, { limit: pageSize, offset });
-    const items = pageRes?.items || [];
+    const items = Array.isArray(pageRes) ? pageRes : (pageRes?.items || []);
     allItems = allItems.concat(items);
 
-    if (pageRes?.has_more === false || items.length === 0) {
+    if (Array.isArray(pageRes)) {
+      hasMore = false;
+    } else if (pageRes?.has_more === false || items.length === 0) {
       hasMore = false;
     } else if (pageRes?.has_more === true) {
       offset += pageSize;

@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { supabase, supabaseFunctionsUrl } from "../supabase";
 import { getBookingDetail } from "../api/bookingApi";
+import staffApi from "../api/staffApi";
 import Loader from "./Loader";
 import neatifyLogo from "../neatifylogo.png";
 import {
@@ -809,13 +810,38 @@ function BookingPage() {
     setShowDutyLogsModal(true);
     setDutyLogsLoading(true);
     try {
-      const { data, error } = await supabase
-        .from("staff_profile")
-        .select("*")
-        .eq("id", staff.id)
-        .single();
-      if (data && !error) {
-        setSelectedDutyLogsStaff(data);
+      let staffId = staff.id;
+      if (!staffId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(staffId)) {
+        if (staff.email) {
+          try {
+            const profile = await staffApi.getStaffByEmail(staff.email.trim());
+            if (profile?.id) {
+              staffId = profile.id;
+            }
+          } catch (lookupErr) {
+            console.warn("Could not resolve staff UUID by email for duty logs:", lookupErr);
+          }
+        }
+      }
+
+      if (staffId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(staffId)) {
+        const [dutyLogsRes, profileRes] = await Promise.allSettled([
+          staffApi.getStaffDutyLogs(staffId),
+          staffApi.getStaffDetail(staffId),
+        ]);
+
+        const dutyLogsData = dutyLogsRes.status === "fulfilled" ? dutyLogsRes.value : null;
+        const profileData = profileRes.status === "fulfilled" ? profileRes.value : null;
+
+        setSelectedDutyLogsStaff((prev) => ({
+          ...(prev || staff),
+          ...(profileData || {}),
+          ...(dutyLogsData || {}),
+          duty_logs_json: dutyLogsData?.entries ?? dutyLogsData?.duty_logs_json ?? profileData?.duty_logs_json ?? (prev || staff)?.duty_logs_json,
+          today_duty_minutes: dutyLogsData?.today_duty_minutes ?? profileData?.today_duty_minutes ?? (prev || staff)?.today_duty_minutes,
+          weekly_duty_minutes: dutyLogsData?.weekly_duty_minutes ?? profileData?.weekly_duty_minutes ?? (prev || staff)?.weekly_duty_minutes,
+          monthly_duty_minutes: dutyLogsData?.monthly_duty_minutes ?? profileData?.monthly_duty_minutes ?? (prev || staff)?.monthly_duty_minutes,
+        }));
       }
     } catch (err) {
       console.error("Error refreshing duty logs profile:", err);
@@ -3727,12 +3753,16 @@ END TEMPORARILY DISABLED T&C + OTP FLOW
 
       let sMap = {};
       if (uniqueEmails.length) {
-        const { data: staffData } = await supabase
-          .from("staff_profile")
-          .select("name, email")
-          .in("email", uniqueEmails);
-
-        staffData?.forEach((s) => (sMap[s.email] = s.name));
+        try {
+          const staffListRes = await staffApi.getAllStaff();
+          (staffListRes || []).forEach((s) => {
+            if (s.email) {
+              sMap[s.email] = s.name;
+            }
+          });
+        } catch (staffErr) {
+          console.error("Failed to fetch staff names for bookings via API:", staffErr);
+        }
       }
 
       // Keep the alert listener's last known state in sync with the database.
@@ -4060,19 +4090,13 @@ END TEMPORARILY DISABLED T&C + OTP FLOW
     setStaffLoading(true);
 
     try {
-      const { data, error } = await supabase
-        .from("staff_profile")
-        .select("*");
+      const staffData = await staffApi.getAllStaff();
 
-      if (error) {
-        console.error("Error fetching staff profiles:", error);
-      }
-
-      const mappedData = (data || []).map(staff => ({
+      const mappedData = (staffData || []).map(staff => ({
         ...staff,
-        account_holder_name: staff.BNF_NAME || "",
-        account_number: staff.BENE_ACC_NO || "",
-        ifsc_code: staff.BENE_IFSC || "",
+        account_holder_name: staff.account_holder_name || staff.BNF_NAME || "",
+        account_number: staff.account_number || staff.BENE_ACC_NO || "",
+        ifsc_code: staff.ifsc_code || staff.BENE_IFSC || "",
         aadhar_number: staff.aadhar_number || "",
         tagged_partner: staff.tagged_partner || "",
       }));
@@ -4091,46 +4115,52 @@ END TEMPORARILY DISABLED T&C + OTP FLOW
         return;
       }
 
-      const { data: availabilityRows, error: availabilityError } = await supabase
-        .from("staff_monthly_availability")
-        .select("*")
-        .in("staff_email", emails);
+      const monthsToFetch = new Set([new Date().toISOString().slice(0, 7)]);
+      if (selectedBooking?.booking_date) {
+        const norm = normalizeCalendarDate(selectedBooking.booking_date);
+        if (norm && /^\d{4}-\d{2}/.test(norm)) {
+          monthsToFetch.add(norm.slice(0, 7));
+        }
+      }
 
-      if (availabilityError) {
-        console.error("Error fetching staff monthly availability:", availabilityError);
-        setStaffCalendarMap({});
-      } else {
-        const availabilityMap = {};
+      const availabilityMap = {};
+      for (const m of monthsToFetch) {
+        try {
+          const availRes = await staffApi.getStaffMonthlyAvailability(m);
+          const availabilityRows = availRes?.data || availRes?.items || (Array.isArray(availRes) ? availRes : []);
 
-        (availabilityRows || []).forEach((row) => {
-          const email = String(row.staff_email || "").trim().toLowerCase();
-          if (!email) return;
+          (availabilityRows || []).forEach((row) => {
+            const email = String(row.staff_email || "").trim().toLowerCase();
+            if (!email) return;
 
-          let calendarData = row.calendar_data ?? row.calender_data ?? {};
+            let calendarData = row.calendar_data ?? row.calender_data ?? {};
 
-          if (typeof calendarData === "string") {
-            try {
-              calendarData = JSON.parse(calendarData);
-            } catch (e) {
-              console.warn("Invalid calendar_data for", email, e);
+            if (typeof calendarData === "string") {
+              try {
+                calendarData = JSON.parse(calendarData);
+              } catch (e) {
+                console.warn("Invalid calendar_data for", email, e);
+                calendarData = {};
+              }
+            }
+
+            if (!calendarData || typeof calendarData !== "object") {
               calendarData = {};
             }
-          }
 
-          if (!calendarData || typeof calendarData !== "object") {
-            calendarData = {};
-          }
-
-          // If more than one monthly row exists for the same staff,
-          // merge them instead of losing earlier dates.
-          availabilityMap[email] = {
-            ...(availabilityMap[email] || {}),
-            ...calendarData,
-          };
-        });
-
-        setStaffCalendarMap(availabilityMap);
+            // If more than one monthly row exists for the same staff,
+            // merge them instead of losing earlier dates.
+            availabilityMap[email] = {
+              ...(availabilityMap[email] || {}),
+              ...calendarData,
+            };
+          });
+        } catch (availErr) {
+          console.error(`Error fetching staff monthly availability for ${m}:`, availErr);
+        }
       }
+
+      setStaffCalendarMap(availabilityMap);
     } catch (err) {
       console.error("Error loading staff profiles/availability:", err);
       setStaffCalendarMap({});
@@ -4360,27 +4390,58 @@ END TEMPORARILY DISABLED T&C + OTP FLOW
     try {
       setCalLoading(true);
 
-      const { data, error } = await supabase
-        .from("staff_monthly_availability")
-        .select("*")
-        .eq("staff_email", email);
-
-      if (error) throw error;
+      const d = date instanceof Date ? date : (date ? new Date(date) : new Date());
+      const monthStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 
       let mergedData = {};
-      if (data && data.length > 0) {
-        data.forEach((row) => {
-          let rowData = row.calendar_data || row.calender_data || {};
-          if (typeof rowData === "string") {
-            try {
-              rowData = JSON.parse(rowData);
-            } catch {
-              rowData = {};
+      let staffId = selectedStaffForCalendar?.id;
+
+      if (!staffId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(staffId)) {
+        if (email) {
+          try {
+            const profile = await staffApi.getStaffByEmail(email.trim());
+            if (profile?.id) staffId = profile.id;
+          } catch (lookupErr) {
+            console.warn("Could not resolve staff UUID by email for availability:", lookupErr);
+          }
+        }
+      }
+
+      if (staffId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(staffId)) {
+        try {
+          const availRes = await staffApi.getStaffAvailability(staffId, monthStr);
+          const rawCal = availRes?.calendar_data ?? availRes?.calender_data ?? availRes?.data ?? availRes;
+          let rowData = typeof rawCal === "string" ? JSON.parse(rawCal) : (rawCal || {});
+          if (rowData && typeof rowData === "object" && !Array.isArray(rowData)) {
+            mergedData = { ...rowData };
+          }
+        } catch (singleErr) {
+          console.warn("Individual staff availability fetch fallback to monthly overview:", singleErr);
+        }
+      }
+
+      if (Object.keys(mergedData).length === 0 && email) {
+        try {
+          const monthlyRes = await staffApi.getStaffMonthlyAvailability(monthStr);
+          const rows = monthlyRes?.data || monthlyRes?.items || (Array.isArray(monthlyRes) ? monthlyRes : []);
+          const normalizedEmail = email.trim().toLowerCase();
+          const staffRow = rows.find(
+            (r) => String(r.staff_email || "").trim().toLowerCase() === normalizedEmail
+          );
+          if (staffRow) {
+            let rowData = staffRow.calendar_data || staffRow.calender_data || {};
+            if (typeof rowData === "string") {
+              try { rowData = JSON.parse(rowData); } catch {}
+            }
+            if (rowData && typeof rowData === "object") {
+              mergedData = { ...rowData };
             }
           }
-          mergedData = { ...mergedData, ...rowData };
-        });
+        } catch (mErr) {
+          console.error("Failed to fetch monthly staff availability:", mErr);
+        }
       }
+
       setCalendarAvailability(mergedData);
     } catch (err) {
       console.error("Error fetching staff availability:", err);
@@ -4407,23 +4468,26 @@ END TEMPORARILY DISABLED T&C + OTP FLOW
     setEarningsLoading(true);
 
     try {
-      console.log("Fetching earnings for staff email:", staff.email.trim());
+      console.log("Fetching earnings for staff email via FastAPI:", staff.email.trim());
 
-      // We no longer need to fetch the profile data as aggregates are calculated dynamically below
-
-      // 2. Fetch ALL earnings from 'staff_earnings' to calculate accurate PAID totals
-      const emailToSearch = staff.email.trim();
-      const { data: rawEarnings, error: earnError } = await supabase
-        .from("staff_earnings")
-        .select("*")
-        .ilike("staff_email", emailToSearch)
-        .order("earned_at", { ascending: false });
-
-      if (earnError) {
-        console.error("Database error fetching breakdown:", earnError);
+      let staffId = staff.id;
+      if (!staffId || typeof staffId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(staffId)) {
+        try {
+          const profile = await staffApi.getStaffByEmail(staff.email.trim());
+          staffId = profile?.id;
+        } catch (lookupErr) {
+          console.warn("Could not resolve staff UUID by email:", lookupErr);
+        }
       }
 
-      // 3. Process Aggregates (Strictly PAID Only)
+      if (!staffId) {
+        throw new Error(`Unable to determine valid staff ID for ${staff.email}`);
+      }
+
+      // Fetch all earnings using the enhanced backend API (includes booking metadata)
+      const rawEarnings = await staffApi.getAllStaffEarnings(staffId);
+
+      // Process Aggregates (Strictly PAID Only)
       const now = new Date();
       const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
@@ -4441,7 +4505,7 @@ END TEMPORARILY DISABLED T&C + OTP FLOW
         rawEarnings.forEach(record => {
           const status = (record.status || record.payment_status || "").toLowerCase();
           if (status === "paid") {
-            const amt = parseFloat(record.AMOUNT || record.amount || 0);
+            const amt = parseFloat(record.AMOUNT ?? record.amount ?? 0);
             totalPaid += amt;
 
             const date = record.paid_at ? new Date(record.paid_at) : new Date(record.earned_at);
@@ -4467,7 +4531,7 @@ END TEMPORARILY DISABLED T&C + OTP FLOW
 
       console.log("Calculated Paid Totals:", { weeklyPaid, monthlyPaid, totalPaid });
 
-      const paidCount = rawEarnings?.filter(r => r.payment_status?.toLowerCase() === "paid").length || 0;
+      const paidCount = rawEarnings?.filter(r => (r.status || r.payment_status || "").toLowerCase() === "paid").length || 0;
       const avgPerJob = paidCount > 0 ? (totalPaid / paidCount) : 0;
 
       setStaffEarnings({
@@ -4478,45 +4542,22 @@ END TEMPORARILY DISABLED T&C + OTP FLOW
         avgAmount: `₹${Math.round(avgPerJob).toLocaleString()}`
       });
 
-      // 4. Enrich breakdown with booking info for display
-      let formattedList = [];
-      if (rawEarnings && rawEarnings.length > 0) {
-        const bookingIds = rawEarnings.map(e => e.booking_id).filter(Boolean);
-        let bMap = {};
-
-        if (bookingIds.length > 0) {
-          const { data: bData, error: bError } = await supabase
-            .from("bookings")
-            .select("id, booking_id, services, booking_date, customer_name")
-            .or(`id.in.(${bookingIds.join(',')}),booking_id.in.(${bookingIds.join(',')})`);
-
-          if (bError) console.error("Error fetching linked bookings:", bError);
-
-          bData?.forEach(b => {
-            const mainService = b.services?.[0]?.title || "Service";
-            if (b.id) bMap[b.id] = { title: mainService, date: b.booking_date, customer: b.customer_name };
-            if (b.booking_id) bMap[b.booking_id] = { title: mainService, date: b.booking_date, customer: b.customer_name };
-          });
-        }
-
-        formattedList = rawEarnings.map(e => {
-          const linkedBooking = bMap[e.booking_id];
-          return {
-            ...e,
-            amount: parseFloat(e.AMOUNT || e.amount || 0),
-            service_title: linkedBooking?.title || "Service Details",
-            customer_name: linkedBooking?.customer || "N/A",
-            booking_date: linkedBooking?.date || e.earned_at?.split("T")[0] || "N/A",
-            status: e.status || e.payment_status || "pending",
-            paid_date: e.paid_at
-          };
-        });
-      }
+      // Format earnings list using the Step 2B enhanced earnings API response
+      const formattedList = (rawEarnings || []).map(e => ({
+        ...e,
+        amount: parseFloat(e.AMOUNT ?? e.amount ?? 0),
+        service_title: e.service_title || e.service_name || "Service Details",
+        customer_name: e.Customer_Name || e.customer_name || "N/A",
+        booking_date: e.booking_date || (e.earned_at ? String(e.earned_at).split("T")[0] : "N/A"),
+        status: e.status || e.payment_status || "pending",
+        paid_date: e.paid_date || e.paid_at || null,
+      }));
 
       setEarningsList(formattedList);
       setEarningsLoading(false);
     } catch (err) {
       console.error("Critical error in handleViewEarnings:", err);
+      setEarningsList([]);
       setEarningsLoading(false);
     }
   };
@@ -4531,13 +4572,12 @@ END TEMPORARILY DISABLED T&C + OTP FLOW
     // Try to find in current staffList first
     let staff = staffList.find(s => s.email === booking.assigned_staff_email);
 
-    if (!staff) {
-      const { data } = await supabase
-        .from("staff_profile")
-        .select("id, name, email, phone, avatar_url")
-        .eq("email", booking.assigned_staff_email)
-        .maybeSingle();
-      staff = data;
+    if (!staff && booking.assigned_staff_email) {
+      try {
+        staff = await staffApi.getStaffByEmail(booking.assigned_staff_email);
+      } catch (err) {
+        console.error("Failed to fetch staff profile by email via API:", err);
+      }
     }
 
     if (staff) {

@@ -465,12 +465,8 @@ function Dashboard() {
                 if (payload.new.assigned_staff_email) {
                   (async () => {
                     try {
-                      const { data: staffData } = await supabase
-                        .from("staff_profile")
-                        .select("id")
-                        .eq("email", payload.new.assigned_staff_email)
-                        .single();
-                      if (staffData) {
+                      const staffData = await staffApi.getStaffByEmail(payload.new.assigned_staff_email);
+                      if (staffData && staffData.id) {
                         await supabase.rpc("increment_assigned_count", {
                           staff_id: staffData.id,
                         });
@@ -481,16 +477,12 @@ function Dashboard() {
                   })();
                 }
 
-                // Retrieve staff name
+                // Retrieve staff name via FastAPI
                 let staffName = payload.new.assigned_staff_email || "Staff";
                 if (payload.new.assigned_staff_email) {
                   try {
-                    const { data: staffProfile } = await supabase
-                      .from("staff_profile")
-                      .select("name")
-                      .eq("email", payload.new.assigned_staff_email)
-                      .single();
-                    if (staffProfile) {
+                    const staffProfile = await staffApi.getStaffByEmail(payload.new.assigned_staff_email);
+                    if (staffProfile && staffProfile.name) {
                       staffName = staffProfile.name;
                     }
                   } catch (nameErr) {
@@ -1064,67 +1056,15 @@ function Dashboard() {
           return;
         }
 
-        // Only allow fallback for transient network (status === 0) or 5xx server errors
-        console.warn("Transient backend failure, falling back to direct Supabase query:", apiErr);
+        console.error("Dashboard overview API error:", apiErr);
+        setStaffCounts({
+          available: 0,
+          unassignedBookings: 0,
+          assignedStaff: [],
+          unassignedStaff: [],
+          totalServicesStaff: [],
+        });
       }
-
-      // Fallback: direct Supabase query
-      // 1. Fetch all staff profiles
-      const { data: staffData } = await supabase
-        .from("staff_profile")
-        .select("id, name, email, is_available");
-
-
-      // 2. Fetch all booking assignments
-      const { data: bookingsData } = await supabase
-        .from("bookings")
-        .select("assigned_staff_email, work_status");
-
-      const availableCount =
-        staffData?.filter((s) => s.is_available).length || 0;
-      const unassignedBookingsCount =
-        bookingsData?.filter((b) => !b.assigned_staff_email).length || 0;
-
-      const workloadMap = {};
-      bookingsData?.forEach((b) => {
-        if (b.assigned_staff_email) {
-          const emailKey = b.assigned_staff_email.trim().toLowerCase();
-          workloadMap[emailKey] = (workloadMap[emailKey] || 0) + 1;
-        }
-      });
-
-      const assignedStaff = [];
-      const unassignedStaff = [];
-      const totalServicesStaff = [];
-
-      staffData?.forEach((s) => {
-        const emailKey = s.email?.trim()?.toLowerCase();
-        const totalCount = workloadMap[emailKey] || 0;
-
-        // Calculate active count (strictly matching "assigned" status)
-        const activeCount = bookingsData?.filter(b =>
-          b.assigned_staff_email?.trim()?.toLowerCase() === emailKey &&
-          b.work_status?.toLowerCase() === "assigned"
-        ).length || 0;
-
-        if (activeCount > 0) {
-          assignedStaff.push({ ...s, count: activeCount });
-        } else {
-          unassignedStaff.push({ ...s, count: totalCount });
-        }
-
-        if (totalCount > 0) {
-          totalServicesStaff.push({ ...s, count: totalCount });
-        }
-      });
-
-      setStaffCounts({
-        available: availableCount,
-        unassignedBookings: unassignedBookingsCount,
-        assignedStaff,
-        unassignedStaff,
-        totalServicesStaff,
-      });
     } catch (error) {
       console.error("Error fetching staff counts:", error);
     } finally {
@@ -1141,29 +1081,33 @@ function Dashboard() {
     setEarningsLoading(true);
 
     try {
-      console.log("Fetching earnings for staff email:", staff.email.trim());
+      console.log("Fetching earnings for staff email via FastAPI:", staff.email.trim());
 
-      // We no longer need to fetch the profile here as aggregates are calculated dynamically below
-
-      // 2. Fetch ALL earnings from 'staff_earnings' to calculate accurate PAID totals
-      const emailToSearch = staff.email.trim();
-      const { data: rawEarnings, error: earnError } = await supabase
-        .from("staff_earnings")
-        .select("*")
-        .ilike("staff_email", emailToSearch)
-        .order("earned_at", { ascending: false });
-
-      if (earnError) {
-        console.error("Database error fetching breakdown:", earnError);
+      let staffId = staff.id;
+      if (!staffId || typeof staffId !== "string" || staffId.length !== 36) {
+        try {
+          const profile = await staffApi.getStaffByEmail(staff.email.trim());
+          staffId = profile?.id;
+        } catch (lookupErr) {
+          console.warn("Could not resolve staff UUID by email:", lookupErr);
+        }
       }
 
-      // 3. Process Aggregates (Paid + Pending for true performance stats)
-      const now = new Date();
+      if (!staffId) {
+        throw new Error(`Unable to determine valid staff ID for ${staff.email}`);
+      }
 
-      // Calculate accurate current week number based on Sunday-start calendar
+      // Fetch all earnings using the enhanced backend API (includes booking metadata)
+      const rawEarnings = await staffApi.getAllStaffEarnings(staffId);
+
+      // Process Aggregates (Strictly PAID Only)
+      const now = new Date();
+      const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
       const tempFirst = new Date(now.getFullYear(), now.getMonth(), 1);
       const tempSun = new Date(tempFirst);
       tempSun.setDate(tempSun.getDate() - tempSun.getDay());
+      const diffDays = Math.floor((now - tempSun) / (1000 * 60 * 60 * 24));
+      const currentWeekKey = `week${Math.floor(diffDays / 7) + 1}`;
 
       let totalEarning = 0;
       let monthlyEarning = 0;
@@ -1174,20 +1118,27 @@ function Dashboard() {
         rawEarnings.forEach(record => {
           const status = (record.status || record.payment_status || "").toLowerCase();
           if (status === "paid") {
-            const amt = parseFloat(record.amount || 0);
+            const amt = parseFloat(record.AMOUNT ?? record.amount ?? 0);
             totalEarning += amt;
             paidCount += 1;
 
             const date = record.paid_at ? new Date(record.paid_at) : new Date(record.earned_at);
+            const mKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 
             // Item week calculation
             const itemFirstOfMonth = new Date(date.getFullYear(), date.getMonth(), 1);
             const itemFirstSun = new Date(itemFirstOfMonth);
             itemFirstSun.setDate(itemFirstSun.getDate() - itemFirstSun.getDay());
+            const itemDiff = Math.floor((date - itemFirstSun) / (1000 * 60 * 60 * 24));
+            const wKey = `week${Math.floor(itemDiff / 7) + 1}`;
 
-            // Show Lifetime Paid totals (matching the main summary table)
-            monthlyEarning += amt;
-            weeklyEarning += amt;
+            // Current Period Totals
+            if (mKey === currentMonthKey) {
+              monthlyEarning += amt;
+              if (wKey === currentWeekKey) {
+                weeklyEarning += amt;
+              }
+            }
           }
         });
       }
@@ -1204,44 +1155,22 @@ function Dashboard() {
         avgAmount: `₹${Math.round(avgPerJob).toLocaleString()}`
       });
 
-      // 4. Enrich breakdown with booking info for display
-      let formattedList = [];
-      if (rawEarnings && rawEarnings.length > 0) {
-        const bookingIds = rawEarnings.map(e => e.booking_id).filter(Boolean);
-        let bMap = {};
-
-        if (bookingIds.length > 0) {
-          const { data: bData, error: bError } = await supabase
-            .from("bookings")
-            .select("id, booking_id, services, booking_date, customer_name")
-            .or(`id.in.(${bookingIds.join(',')}),booking_id.in.(${bookingIds.join(',')})`);
-
-          if (bError) console.error("Error fetching linked bookings:", bError);
-
-          bData?.forEach(b => {
-            const mainService = b.services?.[0]?.title || "Service";
-            if (b.id) bMap[b.id] = { title: mainService, date: b.booking_date, customer: b.customer_name };
-            if (b.booking_id) bMap[b.booking_id] = { title: mainService, date: b.booking_date, customer: b.customer_name };
-          });
-        }
-
-        formattedList = rawEarnings.map(e => {
-          const linkedBooking = bMap[e.booking_id];
-          return {
-            ...e,
-            service_title: linkedBooking?.title || "Service Details",
-            customer_name: linkedBooking?.customer || "N/A",
-            booking_date: linkedBooking?.date || e.earned_at?.split("T")[0] || "N/A",
-            status: e.status || e.payment_status || "pending",
-            paid_date: e.paid_at
-          };
-        });
-      }
+      // Format earnings list using the Step 2B enhanced earnings API response
+      const formattedList = (rawEarnings || []).map(e => ({
+        ...e,
+        amount: parseFloat(e.AMOUNT ?? e.amount ?? 0),
+        service_title: e.service_title || e.service_name || "Service Details",
+        customer_name: e.Customer_Name || e.customer_name || "N/A",
+        booking_date: e.booking_date || e.earned_at?.split("T")[0] || "N/A",
+        status: e.status || e.payment_status || "pending",
+        paid_date: e.paid_date || e.paid_at || null,
+      }));
 
       setEarningsList(formattedList);
       setEarningsLoading(false);
     } catch (err) {
       console.error("Critical error in handleViewEarnings:", err);
+      setEarningsList([]);
       setEarningsLoading(false);
     }
   };

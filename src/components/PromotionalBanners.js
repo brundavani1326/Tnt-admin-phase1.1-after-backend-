@@ -12,6 +12,8 @@ function PromotionalBanners({ triggerAlert, triggerConfirm }) {
   const [editingBannerId, setEditingBannerId] = useState(null);
   const [editingBanner, setEditingBanner] = useState(null);
   const [file, setFile] = useState(null);
+  const [filePreview, setFilePreview] = useState(null);
+  const [imageMeta, setImageMeta] = useState(null);
   const [priority, setPriority] = useState("");
   const [isActive, setIsActive] = useState("true");
   const [startDate, setStartDate] = useState("");
@@ -92,10 +94,42 @@ function PromotionalBanners({ triggerAlert, triggerConfirm }) {
     }
   };
 
+  const handleFileChange = (e) => {
+    const selectedFile = e.target.files && e.target.files[0];
+    if (!selectedFile) {
+      setFile(null);
+      setFilePreview(null);
+      setImageMeta(null);
+      return;
+    }
+
+    setFile(selectedFile);
+    const objectUrl = URL.createObjectURL(selectedFile);
+    setFilePreview(objectUrl);
+
+    // Read natural image dimensions and calculate actual aspect ratio
+    const img = new window.Image();
+    img.onload = () => {
+      const width = img.naturalWidth || img.width;
+      const height = img.naturalHeight || img.height;
+      const actualRatio = height > 0 ? width / height : 1;
+      setImageMeta({
+        width,
+        height,
+        ratio: actualRatio,
+        ratioDisplay: actualRatio.toFixed(2) + ":1",
+        sizeMB: (selectedFile.size / (1024 * 1024)).toFixed(2),
+      });
+    };
+    img.src = objectUrl;
+  };
+
   const resetForm = () => {
     setEditingBannerId(null);
     setEditingBanner(null);
     setFile(null);
+    setFilePreview(null);
+    setImageMeta(null);
     setPriority("");
     setIsActive("true");
     setStartDate("");
@@ -114,6 +148,9 @@ function PromotionalBanners({ triggerAlert, triggerConfirm }) {
   const handleEditClick = (banner) => {
     setEditingBannerId(banner.id);
     setEditingBanner(banner);
+    setFile(null);
+    setFilePreview(banner.image_url || null);
+    setImageMeta(null);
     setPriority(banner.display_order ? banner.display_order.toString() : "");
     setIsActive(banner.is_active ? "true" : "false");
     setStartDate(banner.start_date ? banner.start_date.substring(0, 16) : "");
@@ -308,7 +345,37 @@ function PromotionalBanners({ triggerAlert, triggerConfirm }) {
               )}
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px", alignItems: "end", marginBottom: "20px" }}>
+            {/* ASPECT RATIO GUIDANCE BANNER */}
+            <div style={{
+              backgroundColor: "#eff6ff",
+              border: "1px solid #bfdbfe",
+              borderRadius: "8px",
+              padding: "12px 16px",
+              marginBottom: "16px",
+              fontSize: "13px",
+              color: "#1e40af",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: "10px"
+            }}>
+              <div>
+                <span style={{ fontWeight: "700", marginRight: "6px" }}>📐 Recommended Dimensions:</span>
+                {bannerType === "website" ? (
+                  <span><strong>3:1 Aspect Ratio</strong> (Recommended: <strong>1500 × 500 px</strong> for Desktop Website)</span>
+                ) : bannerType === "partner_app" ? (
+                  <span><strong>1:1 Aspect Ratio</strong> (Recommended: <strong>1024 × 1024 px</strong> for Partner App)</span>
+                ) : (
+                  <span><strong>2.5:1 Aspect Ratio</strong> (Recommended: <strong>1600 × 640 px</strong> or <strong>1500 × 600 px</strong> for Customer Mobile App)</span>
+                )}
+              </div>
+              <span style={{ fontSize: "11px", backgroundColor: "#dbeafe", color: "#1d4ed8", padding: "3px 8px", borderRadius: "12px", fontWeight: "600" }}>
+                Auto-Fit Safe
+              </span>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px", alignItems: "start", marginBottom: "20px" }}>
               <div>
                 <label style={{ display: "block", fontSize: "12px", fontWeight: "600", color: "#64748b", marginBottom: "5px" }}>
                   Image File (Full Design) {editingBannerId && "(Leave empty to keep existing)"}
@@ -317,9 +384,59 @@ function PromotionalBanners({ triggerAlert, triggerConfirm }) {
                   type="file"
                   accept="image/*"
                   ref={fileInputRef}
-                  onChange={(e) => setFile(e.target.files[0])}
+                  onChange={handleFileChange}
                   style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1", backgroundColor: "#ffffff", fontSize: "14px", boxSizing: "border-box" }}
                 />
+
+                {/* LIVE PREVIEW & ASPECT RATIO ANALYZER */}
+                {filePreview && (
+                  <div style={{ marginTop: "12px", padding: "10px", backgroundColor: "#ffffff", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                      <span style={{ fontSize: "11px", fontWeight: "700", color: "#475569" }}>
+                        Preview (App Auto-Fit)
+                      </span>
+                      {imageMeta ? (
+                        Math.abs(imageMeta.ratio - 2.5) < 0.25 ? (
+                          <span style={{ fontSize: "10px", fontWeight: "700", color: "#15803d", backgroundColor: "#dcfce7", padding: "2px 6px", borderRadius: "4px" }}>
+                            ✅ Optimal 2.5:1 ({imageMeta.width}×{imageMeta.height})
+                          </span>
+                        ) : (
+                          <span style={{ fontSize: "10px", fontWeight: "700", color: "#b45309", backgroundColor: "#fef3c7", padding: "2px 6px", borderRadius: "4px" }}>
+                            ⚠️ {imageMeta.ratioDisplay} (Recommended ~2.5:1)
+                          </span>
+                        )
+                      ) : null}
+                    </div>
+
+                    {/* Mobile Card Mockup with 2.48:1 Container */}
+                    <div style={{
+                      width: "100%",
+                      aspectRatio: bannerType === "website" ? "3 / 1" : "2.48 / 1",
+                      borderRadius: "8px",
+                      overflow: "hidden",
+                      backgroundColor: "#f1f5f9",
+                      border: "1px solid #cbd5e1",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      position: "relative"
+                    }}>
+                      <img
+                        src={filePreview}
+                        alt="Banner Preview"
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          objectFit: "cover",
+                          display: "block"
+                        }}
+                      />
+                    </div>
+                    <p style={{ fontSize: "10px", color: "#94a3b8", marginTop: "4px", margin: "4px 0 0 0" }}>
+                      * The customer app renders this in a wide 2.5:1 banner frame for edge-to-edge clarity.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div>

@@ -821,6 +821,8 @@ function Dashboard() {
   const [heroStaffFile, setHeroStaffFile] = useState(null);
   const [heroWebFile, setHeroWebFile] = useState(null);
   const [heroAppFile, setHeroAppFile] = useState(null);
+  const [heroAppFilePreview, setHeroAppFilePreview] = useState(null);
+  const [heroAppMeta, setHeroAppMeta] = useState(null);
   const [heroStaffPriority, setHeroStaffPriority] = useState("");
   const [heroWebPriority, setHeroWebPriority] = useState("");
   const [heroAppPriority, setHeroAppPriority] = useState("");
@@ -830,6 +832,33 @@ function Dashboard() {
   const [editingHeroId, setEditingHeroId] = useState(null);
   const [editHeroPriority, setEditHeroPriority] = useState("");
   const [editHeroActive, setEditHeroActive] = useState("");
+
+  const handleHeroAppFileChange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) {
+      setHeroAppFile(null);
+      setHeroAppFilePreview(null);
+      setHeroAppMeta(null);
+      return;
+    }
+    setHeroAppFile(file);
+    const objUrl = URL.createObjectURL(file);
+    setHeroAppFilePreview(objUrl);
+    const img = new window.Image();
+    img.onload = () => {
+      const width = img.naturalWidth || img.width;
+      const height = img.naturalHeight || img.height;
+      const ratio = height > 0 ? width / height : 1;
+      setHeroAppMeta({
+        width,
+        height,
+        ratio,
+        ratioDisplay: ratio.toFixed(2) + ":1",
+        sizeMB: (file.size / (1024 * 1024)).toFixed(2),
+      });
+    };
+    img.src = objUrl;
+  };
 
   const [scheduleConfig, setScheduleConfig] = useState({
     time_slots: [],
@@ -3589,6 +3618,8 @@ function Dashboard() {
 
         // Reset inputs
         setHeroAppFile(null);
+        setHeroAppFilePreview(null);
+        setHeroAppMeta(null);
         setHeroAppPriority("");
         setHeroAppActive("");
         if (heroAppInputRef.current) heroAppInputRef.current.value = "";
@@ -4410,16 +4441,98 @@ function Dashboard() {
                   {/* ── CUSTOMER APP ── */}
                   {heroTab === "app" && (
                     <div>
-                      <h3 style={{ marginBottom: "16px" }}>Customer App Hero Images <span style={{ color: "red", fontSize: "14px", marginLeft: "10px", fontWeight: "normal" }}>(The image should maintain an aspect ratio of 16:9, with a recommended resolution of 4096 × 2304 pixels)</span></h3>
-                      <div className="upload-field" style={{ marginBottom: "16px", display: "flex", gap: "20px" }}>
+                      <h3 style={{ marginBottom: "16px" }}>
+                        Customer App Hero Images
+                      </h3>
+
+                      {/* ASPECT RATIO GUIDANCE BOX */}
+                      <div style={{
+                        backgroundColor: "#eff6ff",
+                        border: "1px solid #bfdbfe",
+                        borderRadius: "8px",
+                        padding: "12px 16px",
+                        marginBottom: "16px",
+                        fontSize: "13px",
+                        color: "#1e40af",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        flexWrap: "wrap",
+                        gap: "10px"
+                      }}>
+                        <div>
+                          <span style={{ fontWeight: "700", marginRight: "6px" }}>📐 Recommended Dimensions:</span>
+                          <span><strong>3D Hero Character</strong> (Transparent PNG: <strong>1024 × 1024 px</strong> or <strong>800 × 1000 px</strong>) or <strong>Banner</strong>. Multiple images will automatically scroll on the mobile app every 3.5s!</span>
+                        </div>
+                        <span style={{ fontSize: "11px", backgroundColor: "#dbeafe", color: "#1d4ed8", padding: "3px 8px", borderRadius: "12px", fontWeight: "600" }}>
+                          Auto-Fit Enabled
+                        </span>
+                      </div>
+
+                      <div className="upload-field" style={{ marginBottom: "16px", display: "flex", gap: "20px", alignItems: "flex-start" }}>
                         <div style={{ flex: 1 }}>
                           <label className="upload-field__label">Upload Image</label>
                           <input
                             type="file"
                             accept="image/*"
                             ref={heroAppInputRef}
-                            onChange={(e) => setHeroAppFile(e.target.files[0])}
+                            onChange={handleHeroAppFileChange}
                           />
+
+                          {/* LIVE HERO MOCKUP PREVIEW */}
+                          {heroAppFilePreview && (
+                            <div style={{ marginTop: "12px", padding: "12px", backgroundColor: "#ffffff", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                                <span style={{ fontSize: "12px", fontWeight: "700", color: "#334155" }}>
+                                  📱 Mobile Hero Live Preview (Auto-Fit)
+                                </span>
+                                {heroAppMeta && (
+                                  <span style={{ fontSize: "10px", fontWeight: "700", color: "#15803d", backgroundColor: "#dcfce7", padding: "2px 8px", borderRadius: "4px" }}>
+                                    {heroAppMeta.width}×{heroAppMeta.height} px
+                                  </span>
+                                )}
+                              </div>
+
+                              <div style={{
+                                width: "100%",
+                                maxWidth: "340px",
+                                height: "160px",
+                                borderRadius: "16px",
+                                backgroundColor: "#FFC928",
+                                position: "relative",
+                                overflow: "hidden",
+                                display: "flex",
+                                alignItems: "center",
+                                padding: "16px"
+                              }}>
+                                <div style={{ zIndex: 2, maxWidth: "55%" }}>
+                                  <div style={{ fontSize: "17px", fontWeight: "900", color: "#0F172A", lineHeight: "1.25", fontFamily: "sans-serif" }}>
+                                    Clean Home,<br />Beautiful Home.
+                                  </div>
+                                  <div style={{ display: "flex", gap: "4px", marginTop: "8px", flexWrap: "wrap" }}>
+                                    <span style={{ fontSize: "9px", background: "rgba(255,255,255,0.4)", color: "#111", padding: "2px 6px", borderRadius: "10px", fontWeight: "bold" }}>⭐ 4.8 Rating</span>
+                                    <span style={{ fontSize: "9px", background: "rgba(255,255,255,0.4)", color: "#111", padding: "2px 6px", borderRadius: "10px", fontWeight: "bold" }}>🛡️ Verified</span>
+                                  </div>
+                                </div>
+                                <img
+                                  src={heroAppFilePreview}
+                                  alt="Hero App Preview"
+                                  style={{
+                                    position: "absolute",
+                                    right: "4px",
+                                    bottom: "-6px",
+                                    width: "150px",
+                                    height: "165px",
+                                    objectFit: "contain",
+                                    zIndex: 10
+                                  }}
+                                />
+                              </div>
+                              <p style={{ fontSize: "10px", color: "#64748b", marginTop: "6px", margin: "6px 0 0 0" }}>
+                                * The customer app auto-fits this image cleanly and auto-scrolls through all active images.
+                              </p>
+                            </div>
+                          )}
                         </div>
                         <div style={{ width: "120px" }}>
                           <label className="upload-field__label">Priority</label>
@@ -4499,7 +4612,8 @@ function Dashboard() {
                               style={{
                                 width: "140px",
                                 height: "100px",
-                                objectFit: "cover",
+                                objectFit: "contain",
+                                backgroundColor: "#f8fafc",
                                 borderRadius: "6px",
                                 display: "block",
                                 filter: img.is_active ? "none" : "grayscale(100%)",

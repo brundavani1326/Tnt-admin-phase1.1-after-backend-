@@ -168,7 +168,7 @@ describe("Category Hub Counts & Locations API Unit Tests (Phase 6 Step 12B)", ()
       expect(all[1].id).toBe("l2");
     });
 
-    it("createHubLocation calls POST /category-hub-counts/locations with valid payload", async () => {
+    it("createHubLocation calls POST /category-hub-counts/locations with JSON-serialized payload", async () => {
       const payload = {
         hub_name: "Hitec City",
         location_name: "Madhapur",
@@ -180,7 +180,7 @@ describe("Category Hub Counts & Locations API Unit Tests (Phase 6 Step 12B)", ()
       const res = await createHubLocation(payload);
       expect(spy).toHaveBeenCalledWith("/category-hub-counts/locations", {
         method: "POST",
-        body: payload,
+        body: JSON.stringify(payload),
       });
       expect(res.id).toBe("new-uuid");
     });
@@ -202,7 +202,7 @@ describe("Category Hub Counts & Locations API Unit Tests (Phase 6 Step 12B)", ()
       expect(res.hub_name).toBe("Kondapur");
     });
 
-    it("updateHubLocation calls PUT /category-hub-counts/locations/{uuid}", async () => {
+    it("updateHubLocation calls PUT /category-hub-counts/locations/{uuid} with JSON-serialized payload", async () => {
       const locationId = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
       const payload = { location_name: "Botanical Garden Road" };
       const mockUpdated = { id: locationId, ...payload };
@@ -210,7 +210,7 @@ describe("Category Hub Counts & Locations API Unit Tests (Phase 6 Step 12B)", ()
       const res = await updateHubLocation(locationId, payload);
       expect(spy).toHaveBeenCalledWith(`/category-hub-counts/locations/${locationId}`, {
         method: "PUT",
-        body: payload,
+        body: JSON.stringify(payload),
       });
       expect(res.location_name).toBe("Botanical Garden Road");
     });
@@ -276,7 +276,7 @@ describe("Category Hub Counts & Locations API Unit Tests (Phase 6 Step 12B)", ()
       expect(all[1].id).toBe(11);
     });
 
-    it("createCategoryHubCount calls POST /category-hub-counts", async () => {
+    it("createCategoryHubCount calls POST /category-hub-counts with JSON-serialized payload", async () => {
       const payload = {
         hub: "Pragathi Nagar",
         category: "KITCHEN",
@@ -289,7 +289,7 @@ describe("Category Hub Counts & Locations API Unit Tests (Phase 6 Step 12B)", ()
       const res = await createCategoryHubCount(payload);
       expect(spy).toHaveBeenCalledWith("/category-hub-counts", {
         method: "POST",
-        body: payload,
+        body: JSON.stringify(payload),
       });
       expect(res.id).toBe(45);
     });
@@ -308,14 +308,14 @@ describe("Category Hub Counts & Locations API Unit Tests (Phase 6 Step 12B)", ()
       expect(res.id).toBe(40);
     });
 
-    it("updateCategoryHubCount calls PUT /category-hub-counts/{id} with integer ID", async () => {
+    it("updateCategoryHubCount calls PUT /category-hub-counts/{id} with integer ID and JSON-serialized payload", async () => {
       const payload = { count: 3, assigned_staff: "staff1@example.com" };
       const mockUpdated = { id: 40, ...payload };
       const spy = jest.spyOn(apiClientModule, "request").mockResolvedValueOnce(mockUpdated);
       const res = await updateCategoryHubCount(40, payload);
       expect(spy).toHaveBeenCalledWith("/category-hub-counts/40", {
         method: "PUT",
-        body: payload,
+        body: JSON.stringify(payload),
       });
       expect(res.count).toBe(3);
     });
@@ -328,15 +328,69 @@ describe("Category Hub Counts & Locations API Unit Tests (Phase 6 Step 12B)", ()
       expect(res.deleted_id).toBe(40);
     });
 
-    it("resetCategoryHubCount calls POST /category-hub-counts/{id}/reset with integer ID", async () => {
+    it("resetCategoryHubCount calls POST /category-hub-counts/{id}/reset with integer ID and JSON-serialized payload", async () => {
       const mockReset = { id: 40, assigned_staff: "", count: 2 };
       const spy = jest.spyOn(apiClientModule, "request").mockResolvedValueOnce(mockReset);
       const res = await resetCategoryHubCount(40, { clear_staff: true, reset_count_to: 2 });
       expect(spy).toHaveBeenCalledWith("/category-hub-counts/40/reset", {
         method: "POST",
-        body: { clear_staff: true, reset_count_to: 2 },
+        body: JSON.stringify({ clear_staff: true, reset_count_to: 2 }),
       });
       expect(res.assigned_staff).toBe("");
+    });
+
+    it("resetCategoryHubCount omits undefined reset_count_to in serialized JSON body", async () => {
+      const mockReset = { id: 40, assigned_staff: "", count: 2 };
+      const spy = jest.spyOn(apiClientModule, "request").mockResolvedValueOnce(mockReset);
+      await resetCategoryHubCount(40);
+      expect(spy).toHaveBeenCalledWith("/category-hub-counts/40/reset", {
+        method: "POST",
+        body: JSON.stringify({ clear_staff: true }),
+      });
+    });
+
+    it("sends valid parseable JSON string bodies through apiClient.request to fetch", async () => {
+      jest.restoreAllMocks();
+      const originalFetch = global.fetch;
+      const fetchMock = jest.fn().mockImplementation(async () => ({
+        ok: true,
+        status: 200,
+        headers: { get: () => "application/json" },
+        json: async () => ({ id: 99 }),
+      }));
+      global.fetch = fetchMock;
+
+      try {
+        const countPayload = {
+          hub: "Gachibowli",
+          location: "Indiranagar",
+          category: "KITCHEN",
+          count: 1,
+          assigned_staff: "staff@example.com",
+        };
+        await createCategoryHubCount(countPayload);
+        await updateCategoryHubCount(99, { ...countPayload, count: 2 });
+        await resetCategoryHubCount(99, { clear_staff: true });
+
+        const hubPayload = {
+          hub_name: "Gachibowli",
+          location_name: "Indiranagar",
+          pincode: "500032",
+          is_active: true,
+        };
+        await createHubLocation(hubPayload);
+        await updateHubLocation("loc-uuid-1", { ...hubPayload, pincode: "500033" });
+
+        expect(fetchMock).toHaveBeenCalledTimes(5);
+        for (const [, fetchOpts] of fetchMock.mock.calls) {
+          expect(typeof fetchOpts.body).toBe("string");
+          expect(fetchOpts.body).not.toBe("[object Object]");
+          expect(() => JSON.parse(fetchOpts.body)).not.toThrow();
+          expect(fetchOpts.headers["Content-Type"]).toBe("application/json");
+        }
+      } finally {
+        global.fetch = originalFetch;
+      }
     });
   });
 

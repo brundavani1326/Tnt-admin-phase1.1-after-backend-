@@ -192,7 +192,7 @@ export const createHubLocation = async (payload) => {
   }
   return request("/category-hub-counts/locations", {
     method: "POST",
-    body: payload,
+    body: JSON.stringify(payload),
   });
 };
 
@@ -218,7 +218,7 @@ export const updateHubLocation = async (locationId, payload) => {
   const validId = validateLocationUuid(locationId);
   return request(`/category-hub-counts/locations/${encodeURIComponent(validId)}`, {
     method: "PUT",
-    body: payload,
+    body: JSON.stringify(payload),
   });
 };
 
@@ -325,7 +325,7 @@ export const createCategoryHubCount = async (payload) => {
   }
   return request("/category-hub-counts", {
     method: "POST",
-    body: payload,
+    body: JSON.stringify(payload),
   });
 };
 
@@ -351,7 +351,7 @@ export const updateCategoryHubCount = async (recordId, payload) => {
   const validId = validateCategoryCountId(recordId);
   return request(`/category-hub-counts/${encodeURIComponent(validId)}`, {
     method: "PUT",
-    body: payload,
+    body: JSON.stringify(payload),
   });
 };
 
@@ -377,12 +377,13 @@ export const deleteCategoryHubCount = async (recordId) => {
  */
 export const resetCategoryHubCount = async (recordId, payload = {}) => {
   const validId = validateCategoryCountId(recordId);
+  const safePayload = payload || {};
   return request(`/category-hub-counts/${encodeURIComponent(validId)}/reset`, {
     method: "POST",
-    body: {
-      clear_staff: payload.clear_staff !== undefined ? payload.clear_staff : true,
-      reset_count_to: payload.reset_count_to !== undefined ? payload.reset_count_to : undefined,
-    },
+    body: JSON.stringify({
+      clear_staff: safePayload.clear_staff !== undefined ? safePayload.clear_staff : true,
+      reset_count_to: safePayload.reset_count_to !== undefined ? safePayload.reset_count_to : undefined,
+    }),
   });
 };
 

@@ -1,0 +1,742 @@
+/* Neatify Admin - Promotional & Third-Party Banners (Scoped UI Styles) */
+
+.promobanners-page {
+  width: 100%;
+  padding: 24px 20px 60px;
+  box-sizing: border-box;
+  background: transparent;
+  color: #172b4d;
+  font-family: inherit;
+}
+
+.promobanners-container {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.promobanners-card {
+  width: 100%;
+  padding: 28px 30px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+  box-sizing: border-box;
+  color: #172b4d;
+}
+
+.promobanners-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.promobanners-header h2 {
+  color: #172b4d;
+  font-size: 23px;
+  font-weight: 800;
+  margin: 0 0 6px;
+  line-height: 1.25;
+}
+
+.promobanners-header p {
+  color: #64748b;
+  font-size: 13px;
+  margin: 0;
+}
+
+.promobanners-header-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.promobanners-count-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Subtabs styled to match AppConfiguration */
+.promobanners-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 5px;
+  background: #e9eef5;
+  border-radius: 10px;
+  margin-bottom: 24px;
+}
+
+.promobanners-tabs button {
+  padding: 12px 15px;
+  background: transparent;
+  color: #475569;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: center;
+}
+
+.promobanners-tabs button:hover:not(.selected) {
+  background: rgba(255, 255, 255, 0.55);
+  color: #172b4d;
+}
+
+.promobanners-tabs button.selected {
+  background: #ffcc00;
+  color: #172b4d;
+  font-weight: 800;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
+}
+
+/* Form Section */
+.promobanners-form-panel {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 22px 24px;
+  box-sizing: border-box;
+}
+
+.promobanners-form-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.promobanners-form-header h3 {
+  font-size: 16px;
+  font-weight: 800;
+  color: #172b4d;
+  margin: 0;
+}
+
+.promobanners-cancel-btn {
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.promobanners-cancel-btn:hover {
+  background: #e2e8f0;
+  color: #172b4d;
+}
+
+.promobanners-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.promobanners-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.promobanners-field--full {
+  grid-column: 1 / -1;
+}
+
+.promobanners-field > label {
+  display: block;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 7px;
+  line-height: 1.3;
+}
+
+.promobanners-label-tag {
+  font-weight: 600;
+  font-size: 11px;
+  color: #64748b;
+  margin-left: 4px;
+}
+
+.promobanners-label-tag--required {
+  color: #b45309;
+  font-weight: 700;
+}
+
+.promobanners-input,
+.promobanners-select {
+  display: block;
+  width: 100%;
+  height: 43px;
+  padding: 10px 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 14px;
+  font-family: inherit;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.promobanners-input:focus,
+.promobanners-select:focus {
+  border-color: #eab308;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.14);
+}
+
+/* Image Upload & Preview Area */
+.promobanners-upload-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px 16px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.promobanners-upload-box:focus-within,
+.promobanners-upload-box:hover {
+  border-color: #eab308;
+  background: #fefce8;
+}
+
+.promobanners-upload-controls {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.promobanners-file-input {
+  width: 100%;
+  font-size: 13px;
+  color: #334155;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.promobanners-file-input::file-selector-button {
+  background: #ffcc00;
+  color: #172b4d;
+  border: none;
+  border-radius: 7px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  margin-right: 12px;
+  transition: background-color 0.2s ease;
+}
+
+.promobanners-file-input::file-selector-button:hover {
+  background: #eab308;
+}
+
+.promobanners-preview-frame {
+  width: 176px;
+  height: 99px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.promobanners-preview-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.promobanners-preview-placeholder {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  text-align: center;
+  padding: 8px;
+  line-height: 1.35;
+}
+
+/* Redirect URL row */
+.promobanners-url-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.promobanners-url-row .promobanners-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.promobanners-test-link-btn {
+  height: 43px;
+  padding: 0 16px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #172b4d;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.promobanners-test-link-btn:hover:not(:disabled) {
+  background: #fef9c3;
+  border-color: #eab308;
+}
+
+.promobanners-test-link-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.promobanners-hint {
+  display: block;
+  color: #64748b;
+  font-size: 12px;
+  margin-top: 6px;
+  line-height: 1.4;
+}
+
+/* Targeting & Conditions subsection */
+.promobanners-section-divider {
+  border-top: 1px solid #e2e8f0;
+  margin-top: 22px;
+  padding-top: 20px;
+}
+
+.promobanners-section-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #172b4d;
+  margin: 0 0 14px;
+}
+
+.promobanners-checklist {
+  margin-top: 8px;
+  max-height: 160px;
+  overflow-y: auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: #f8fafc;
+}
+
+.promobanners-check-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 2px;
+}
+
+.promobanners-check-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #eab308;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.promobanners-check-item label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #334155;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Primary Submit Footer */
+.promobanners-form-footer {
+  border-top: 1px solid #e2e8f0;
+  margin-top: 22px;
+  padding-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.promobanners-form-note {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.promobanners-submit-btn {
+  min-width: 180px;
+  height: 44px;
+  padding: 0 24px;
+  border: none;
+  border-radius: 9px;
+  background: #ffcc00;
+  color: #172b4d;
+  font-size: 14px;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.06);
+}
+
+.promobanners-submit-btn:hover:not(:disabled) {
+  background: #eab308;
+}
+
+.promobanners-submit-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.promobanners-submit-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Banner List / Table Card */
+.promobanners-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.promobanners-list-header h3 {
+  font-size: 17px;
+  font-weight: 800;
+  color: #172b4d;
+  margin: 0;
+}
+
+.promobanners-empty {
+  text-align: center;
+  padding: 44px 20px;
+  color: #64748b;
+  font-size: 14px;
+  font-weight: 500;
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px dashed #cbd5e1;
+}
+
+.promobanners-table-wrapper {
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow-x: auto;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.promobanners-table-wrapper::-webkit-scrollbar {
+  height: 8px;
+}
+
+.promobanners-table-wrapper::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+.promobanners-table-wrapper::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 6px;
+}
+
+.promobanners-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 820px;
+}
+
+.promobanners-table thead {
+  background: #f1f5f9;
+}
+
+.promobanners-table th {
+  padding: 13px 14px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #475569;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.promobanners-table td {
+  padding: 14px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+  color: #1e293b;
+}
+
+.promobanners-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.promobanners-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.promobanners-priority-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #ffcc00;
+  color: #172b4d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.promobanners-thumb {
+  width: 136px;
+  height: 76px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.promobanners-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.promobanners-badge-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.promobanners-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.promobanners-pill--active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.promobanners-pill--inactive {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.promobanners-pill--promo {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.promobanners-pill--third-party {
+  background: #f3e8ff;
+  color: #7e22ce;
+}
+
+.promobanners-pill--dest {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.promobanners-pill--offer {
+  background: #fef3c7;
+  color: #b45309;
+  font-weight: 800;
+}
+
+.promobanners-redirect-link {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #2563eb;
+  text-decoration: underline;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.promobanners-redirect-link:hover {
+  color: #1d4ed8;
+}
+
+.promobanners-meta-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-width: 260px;
+}
+
+.promobanners-meta-tag {
+  background: #f1f5f9;
+  color: #334155;
+  padding: 3px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.promobanners-schedule {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #64748b;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.promobanners-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.promobanners-action-btn {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+
+.promobanners-action-btn:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #172b4d;
+}
+
+.promobanners-action-btn--edit {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #172b4d;
+}
+
+.promobanners-action-btn--edit:hover:not(:disabled) {
+  background: #fef9c3;
+  border-color: #eab308;
+}
+
+.promobanners-action-btn--delete {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
+}
+
+.promobanners-action-btn--delete:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: #fca5a5;
+}
+
+.promobanners-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 720px) {
+  .promobanners-page {
+    padding: 14px 10px 40px;
+  }
+
+  .promobanners-card {
+    padding: 18px 16px;
+  }
+
+  .promobanners-form-panel {
+    padding: 16px;
+  }
+
+  .promobanners-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .promobanners-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .promobanners-upload-box {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .promobanners-preview-frame {
+    width: 100%;
+    height: 140px;
+  }
+
+  .promobanners-url-row {
+    flex-direction: column;
+  }
+
+  .promobanners-form-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .promobanners-submit-btn {
+    width: 100%;
+  }
+}

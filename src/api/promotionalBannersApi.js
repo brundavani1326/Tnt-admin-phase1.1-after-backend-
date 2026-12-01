@@ -12,6 +12,7 @@ import { request } from "./apiClient";
  * @param {Object} [params] - Filter options
  * @param {boolean} [params.is_active] - Optional filter by active status
  * @param {string} [params.banner_type] - Optional filter by banner_type ('customer_app', 'website', 'partner_app')
+ * @param {string} [params.banner_category] - Optional filter by banner_category ('promotional', 'third_party')
  * @returns {Promise<Array>} List of promotional banner objects
  */
 export const getPromotionalBanners = async (params = {}) => {
@@ -21,6 +22,9 @@ export const getPromotionalBanners = async (params = {}) => {
   }
   if (params.banner_type) {
     query.append("banner_type", params.banner_type);
+  }
+  if (params.banner_category) {
+    query.append("banner_category", params.banner_category);
   }
   const qs = query.toString();
   return request(`/promotional-banners${qs ? `?${qs}` : ""}`, { method: "GET" });
@@ -137,6 +141,91 @@ export const getBannerLocations = async () => {
   return request("/promotional-banners/locations", { method: "GET" });
 };
 
+/**
+ * Validate redirect URL according to backend security and format specifications.
+ * Rules:
+ * - If required=true: URL cannot be null, empty, or whitespace.
+ * - If URL is empty and required=false: returns valid with null cleanUrl.
+ * - Max length: 2048 characters.
+ * - No unencoded spaces.
+ * - Rejects unsafe schemes (javascript:, data:, file:, vbscript:).
+ * - Strictly requires HTTPS scheme.
+ * - Must have valid domain / netloc / hostname.
+ * - Rejects embedded credentials (user:password@host).
+ * @param {string} [url] - URL to validate
+ * @param {boolean} [required=false] - Whether URL is mandatory
+ * @returns {{valid: boolean, cleanUrl?: string, error?: string}}
+ */
+export const validateRedirectUrl = (url, required = false) => {
+  if (url === undefined || url === null || String(url).trim() === "") {
+    if (required) {
+      return {
+        valid: false,
+        error: "A valid HTTPS 'redirect_url' is required for third-party banners.",
+      };
+    }
+    return { valid: true, cleanUrl: null };
+  }
+
+  const cleanUrl = String(url).trim();
+
+  if (cleanUrl.length > 2048) {
+    return {
+      valid: false,
+      error: "'redirect_url' exceeds maximum allowed length of 2048 characters.",
+    };
+  }
+
+  if (cleanUrl.includes(" ")) {
+    return {
+      valid: false,
+      error: "Malformed redirect URL: URLs must not contain unencoded spaces.",
+    };
+  }
+
+  const lowerUrl = cleanUrl.toLowerCase();
+  for (const forbidden of ["javascript:", "data:", "file:", "vbscript:"]) {
+    if (lowerUrl.startsWith(forbidden)) {
+      return {
+        valid: false,
+        error: "Invalid URL protocol. Forbidden scheme detected.",
+      };
+    }
+  }
+
+  try {
+    const parsed = new URL(cleanUrl);
+
+    if (parsed.protocol.toLowerCase() !== "https:") {
+      return {
+        valid: false,
+        error: "Invalid URL protocol. 'redirect_url' must use HTTPS (e.g. https://...). Plain HTTP, file, and javascript URLs are not allowed.",
+      };
+    }
+
+    if (!parsed.hostname) {
+      return {
+        valid: false,
+        error: "Malformed redirect URL: Missing or invalid host name.",
+      };
+    }
+
+    if (parsed.username || parsed.password) {
+      return {
+        valid: false,
+        error: "Security violation: Embedded credentials (user:password@) are not allowed in redirect URLs.",
+      };
+    }
+
+    return { valid: true, cleanUrl };
+  } catch (err) {
+    return {
+      valid: false,
+      error: `Malformed redirect URL: ${err.message}`,
+    };
+  }
+};
+
 const promotionalBannersApi = {
   getPromotionalBanners,
   getPromotionalBanner,
@@ -149,6 +238,7 @@ const promotionalBannersApi = {
   reorderPromotionalBanners,
   getBannerLocations,
   getPromotionalBannerLocations: getBannerLocations,
+  validateRedirectUrl,
 };
 
 export default promotionalBannersApi;

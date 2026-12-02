@@ -145,6 +145,11 @@ function PromotionalBanners({ triggerAlert, triggerConfirm }) {
     }
 
     setFile(selectedFile);
+    if (typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+      setFilePreview(null);
+      setImageMeta(null);
+      return;
+    }
     const objectUrl = URL.createObjectURL(selectedFile);
     setFilePreview(objectUrl);
 
@@ -483,161 +488,9 @@ function PromotionalBanners({ triggerAlert, triggerConfirm }) {
     );
   };
 
-  const previewImageSrc = filePreviewUrl || editingBanner?.image_url || "";
+  const previewImageSrc = filePreviewUrl || filePreview || editingBanner?.image_url || "";
 
   return (
-
-    <div style={{ maxWidth: "900px", margin: "0 auto", padding: "20px" }}>
-      {loading || uploading ? (
-        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "400px" }}>
-          <Loader />
-        </div>
-      ) : (
-        <>
-          <h2 style={{ fontSize: "24px", fontWeight: "bold", marginBottom: "20px", color: "#1e293b" }}>
-            Promotional Banners
-          </h2>
-
-          {/* ADD/EDIT NEW BANNER */}
-          <div style={{ backgroundColor: "#f8fafc", padding: "20px", borderRadius: "12px", border: "1px solid #e2e8f0", marginBottom: "30px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "15px" }}>
-              <h3 style={{ fontSize: "16px", fontWeight: "600", color: "#334155", margin: 0 }}>
-                {editingBannerId ? "Edit Banner" : "Add New Banner"}
-              </h3>
-              {editingBannerId && (
-                <button onClick={resetForm} style={{ fontSize: "12px", padding: "4px 8px", borderRadius: "4px", cursor: "pointer" }}>
-                  Cancel Edit
-                </button>
-              )}
-            </div>
-
-            {/* ASPECT RATIO GUIDANCE BANNER */}
-            <div style={{
-              backgroundColor: "#eff6ff",
-              border: "1px solid #bfdbfe",
-              borderRadius: "8px",
-              padding: "12px 16px",
-              marginBottom: "16px",
-              fontSize: "13px",
-              color: "#1e40af",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              flexWrap: "wrap",
-              gap: "10px"
-            }}>
-              <div>
-                <span style={{ fontWeight: "700", marginRight: "6px" }}>📐 Recommended Dimensions:</span>
-                {bannerType === "website" ? (
-                  <span><strong>3:1 Aspect Ratio</strong> (Recommended: <strong>1500 × 500 px</strong> for Desktop Website)</span>
-                ) : bannerType === "partner_app" ? (
-                  <span><strong>1:1 Aspect Ratio</strong> (Recommended: <strong>1024 × 1024 px</strong> for Partner App)</span>
-                ) : (
-                  <span><strong>2.5:1 Aspect Ratio</strong> (Recommended: <strong>1600 × 640 px</strong> or <strong>1500 × 600 px</strong> for Customer Mobile App)</span>
-                )}
-              </div>
-              <span style={{ fontSize: "11px", backgroundColor: "#dbeafe", color: "#1d4ed8", padding: "3px 8px", borderRadius: "12px", fontWeight: "600" }}>
-                Auto-Fit Safe
-              </span>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px", alignItems: "start", marginBottom: "20px" }}>
-              <div>
-                <label style={{ display: "block", fontSize: "12px", fontWeight: "600", color: "#64748b", marginBottom: "5px" }}>
-                  Image File (Full Design) {editingBannerId && "(Leave empty to keep existing)"}
-                </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  ref={fileInputRef}
-                  onChange={handleFileChange}
-                  style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1", backgroundColor: "#ffffff", fontSize: "14px", boxSizing: "border-box" }}
-                />
-
-                {/* LIVE PREVIEW & ASPECT RATIO ANALYZER */}
-                {filePreview && (
-                  <div style={{ marginTop: "12px", padding: "10px", backgroundColor: "#ffffff", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-                      <span style={{ fontSize: "11px", fontWeight: "700", color: "#475569" }}>
-                        Preview (App Auto-Fit)
-                      </span>
-                      {imageMeta ? (
-                        Math.abs(imageMeta.ratio - 2.5) < 0.25 ? (
-                          <span style={{ fontSize: "10px", fontWeight: "700", color: "#15803d", backgroundColor: "#dcfce7", padding: "2px 6px", borderRadius: "4px" }}>
-                            ✅ Optimal 2.5:1 ({imageMeta.width}×{imageMeta.height})
-                          </span>
-                        ) : (
-                          <span style={{ fontSize: "10px", fontWeight: "700", color: "#b45309", backgroundColor: "#fef3c7", padding: "2px 6px", borderRadius: "4px" }}>
-                            ⚠️ {imageMeta.ratioDisplay} (Recommended ~2.5:1)
-                          </span>
-                        )
-                      ) : null}
-                    </div>
-
-                    {/* Mobile Card Mockup with 2.48:1 Container */}
-                    <div style={{
-                      width: "100%",
-                      aspectRatio: bannerType === "website" ? "3 / 1" : "2.48 / 1",
-                      borderRadius: "8px",
-                      overflow: "hidden",
-                      backgroundColor: "#f1f5f9",
-                      border: "1px solid #cbd5e1",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      position: "relative"
-                    }}>
-                      <img
-                        src={filePreview}
-                        alt="Banner Preview"
-                        style={{
-                          width: "100%",
-                          height: "100%",
-                          objectFit: "cover",
-                          display: "block"
-                        }}
-                      />
-                    </div>
-                    <p style={{ fontSize: "10px", color: "#94a3b8", marginTop: "4px", margin: "4px 0 0 0" }}>
-                      * The customer app renders this in a wide 2.5:1 banner frame for edge-to-edge clarity.
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontSize: "12px", fontWeight: "600", color: "#64748b", marginBottom: "5px" }}>
-                  Display Order / Priority (Leave blank to add to end)
-                </label>
-                <input
-                  type="number"
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value)}
-                  placeholder="e.g. 1"
-                  style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1", backgroundColor: "#ffffff", fontSize: "14px", boxSizing: "border-box" }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontSize: "12px", fontWeight: "600", color: "#64748b", marginBottom: "5px" }}>Start Date (Optional)</label>
-                <input type="datetime-local" value={startDate} onChange={(e) => setStartDate(e.target.value)} style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1", backgroundColor: "#ffffff", fontSize: "14px", boxSizing: "border-box" }} />
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontSize: "12px", fontWeight: "600", color: "#64748b", marginBottom: "5px" }}>End Date (Optional)</label>
-                <input type="datetime-local" value={endDate} onChange={(e) => setEndDate(e.target.value)} style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1", backgroundColor: "#ffffff", fontSize: "14px", boxSizing: "border-box" }} />
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontSize: "12px", fontWeight: "600", color: "#64748b", marginBottom: "5px" }}>Status</label>
-                <select value={isActive} onChange={(e) => setIsActive(e.target.value)} style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1", backgroundColor: "#ffffff", fontSize: "14px", fontWeight: "500", boxSizing: "border-box" }}>
-                  <option value="true">Active</option>
-                  <option value="false">Inactive</option>
-                </select>
-              </div>
-            </div>
-
-=======
     <div className="promobanners-page">
       <div className="promobanners-container">
         <div className="promobanners-card">
@@ -713,13 +566,17 @@ function PromotionalBanners({ triggerAlert, triggerConfirm }) {
                         type="file"
                         accept="image/*"
                         ref={fileInputRef}
-                        onChange={(e) => setFile(e.target.files[0])}
+                        onChange={handleFileChange}
                         className="promobanners-file-input"
                       />
                       <span className="promobanners-hint" style={{ marginTop: 0 }}>
                         {file
-                          ? `Selected file: ${file.name}`
-                          : "Accepted formats: JPEG, PNG, WEBP (max 5 MB). Recommended 16:9 banner ratio."}
+                          ? `Selected file: ${file.name}${imageMeta ? ` (${imageMeta.width}×${imageMeta.height}, ${imageMeta.ratioDisplay})` : ""}`
+                          : bannerType === "website"
+                          ? "Accepted: JPEG, PNG, WEBP (max 5 MB). Recommended 3:1 ratio (1500 × 500 px) for Website."
+                          : bannerType === "partner_app"
+                          ? "Accepted: JPEG, PNG, WEBP (max 5 MB). Recommended 1:1 ratio (1024 × 1024 px) for Partner App."
+                          : "Accepted: JPEG, PNG, WEBP (max 5 MB). Recommended 2.5:1 ratio (1600 × 640 px) for Customer App."}
                       </span>
                     </div>
                     <div className="promobanners-preview-frame">

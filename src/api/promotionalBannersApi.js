@@ -184,8 +184,8 @@ export const validateRedirectUrl = (url, required = false) => {
   }
 
   const lowerUrl = cleanUrl.toLowerCase();
-  for (const forbidden of ["javascript:", "data:", "file:", "vbscript:"]) {
-    if (lowerUrl.startsWith(forbidden)) {
+  for (const scheme of ["javascript", "data", "file", "vbscript"]) {
+    if (lowerUrl.startsWith(`${scheme}:`)) {
       return {
         valid: false,
         error: "Invalid URL protocol. Forbidden scheme detected.",
